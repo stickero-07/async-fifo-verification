@@ -1,0 +1,14 @@
+# simulator outputs
+simv
+simv.daidir/
+csrc/
+ucli.key
+*.vpd
+*.vcd
+*.fsdb
+*.log
+work/
+# regression output (summary.md stays tracked)
+results/logs/
+# python
+__pycache__/
