@@ -1,3 +1,6 @@
+`include "fifo_assertions.sv"
+`include "fifo_coverage.sv"
+
 module tb_top;
   timeunit 1ns; timeprecision 1ps;
 
@@ -14,18 +17,38 @@ module tb_top;
 
   async_fifo #(.DATA_WIDTH(DW), .ADDR_WIDTH(AW)) dut (.*);
 
+  fifo_assertions #(.AW(AW)) checks (
+    .*,
+    .wptr_bin(dut.wptr_bin), .wptr_gray(dut.wptr_gray),
+    .rptr_bin(dut.rptr_bin), .rptr_gray(dut.rptr_gray)
+  );
+
+  fifo_coverage #(.DEPTH(DEPTH)) cov ();
+
   // ---------------- clocks ----------------
-  initial begin
-    void'($value$plusargs("WPER_NS=%f", wper));
-    forever #(wper/2) wclk = ~wclk;
+  bit clocks_on = 0;
+
+  initial forever begin
+    wait (clocks_on);
+    while (clocks_on) #(wper/2) wclk = ~wclk;
   end
 
-  initial begin
-    void'($value$plusargs("RPER_NS=%f", rper));
-    void'($value$plusargs("RPHASE_NS=%f", rphase));
+  initial forever begin
+    wait (clocks_on);
     #(rphase);
-    forever #(rper/2) rclk = ~rclk;
+    while (clocks_on) #(rper/2) rclk = ~rclk;
   end
+
+  task automatic set_clocks(real w, real r, real phase);
+    clocks_on = 0;
+    #(wper + rper + rphase);   // let both clocks stop
+    wclk   = 0;
+    rclk   = 0;
+    wper   = w;
+    rper   = r;
+    rphase = phase;
+    #1 clocks_on = 1;
+  endtask
 
   // ---------------- scoreboard ----------------
   logic [DW-1:0] expected[$];      // words the FIFO should be holding, oldest first
@@ -41,31 +64,42 @@ module tb_top;
   endtask
 
   // Monitors copy the pins first, because lock.get() may have to wait
-  always @(posedge wclk) if (rst_n && winc && !wfull) begin : write_monitor
+  always @(posedge wclk) if (rst_n) begin : write_monitor
+    automatic bit            req  = winc;
+    automatic bit            full = wfull;
     automatic logic [DW-1:0] data = wdata;
     lock.get(1);
-    if (expected.size() >= DEPTH) fail("write accepted while FIFO already holds DEPTH words");
-    expected.push_back(data);
-    n_writes++;
+    cov.write_edge(req, full, expected.size());
+    if (req && !full) begin
+      if (expected.size() >= DEPTH) fail("write accepted while FIFO already holds DEPTH words");
+      expected.push_back(data);
+      n_writes++;
+    end
     lock.put(1);
   end
 
-  always @(posedge rclk) if (rst_n && rinc && !rempty) begin : read_monitor
+  always @(posedge rclk) if (rst_n) begin : read_monitor
+    automatic bit            req    = rinc;
+    automatic bit            empty  = rempty;
     automatic logic [DW-1:0] actual = rdata;
     automatic logic [DW-1:0] want;
     lock.get(1);
-    if (expected.size() == 0) fail("read accepted while FIFO is empty");
-    else begin
-      want = expected.pop_front();
-      if (actual !== want)
-        fail($sformatf("read %h, expected %h, %0d words left", actual, want, expected.size()));
+    cov.read_edge(req, empty, expected.size());
+    if (req && !empty) begin
+      if (expected.size() == 0) fail("read accepted while FIFO is empty");
+      else begin
+        want = expected.pop_front();
+        if (actual !== want)
+          fail($sformatf("read %h, expected %h, %0d words left", actual, want, expected.size()));
+      end
+      n_reads++;
     end
-    n_reads++;
     lock.put(1);
   end
 
   always @(negedge rst_n) begin
     lock.get(1);
+    cov.reset_seen(expected.size());
     expected.delete();
     lock.put(1);
   end
@@ -322,22 +356,41 @@ module tb_top;
     automatic string tests[$] = '{"reset_smoke", "basic_order", "fill_and_overflow",
                                   "drain_and_underflow", "full_empty_boundary", "pointer_wrap",
                                   "random_stress", "reset_mid_traffic"};
+    // wclk period, rclk period, rclk offset. Modes c0 to c4, then the plusarg clocks
+    automatic real clocks[6][3] = '{'{10, 10, 3}, '{10, 14, 0}, '{14, 10, 0},
+                                    '{10, 37, 0}, '{37, 10, 0}, '{10, 14, 0}};
+    automatic bit all_modes = $test$plusargs("ALL_MODES") != 0;
+    automatic int mode;
+
     if ($test$plusargs("WAVES")) begin
       $dumpfile("dump.vcd");
       $dumpvars(0, tb_top);
     end
     void'($value$plusargs("TEST=%s", test));
     void'($value$plusargs("SEED=%d", seed));
+    void'($value$plusargs("WPER_NS=%f", clocks[5][0]));
+    void'($value$plusargs("RPER_NS=%f", clocks[5][1]));
+    void'($value$plusargs("RPHASE_NS=%f", clocks[5][2]));
     void'($urandom(seed));
-
-    // One call to run_test keeps Verilator's compile time down
     if (test != "all") tests = '{test};
-    foreach (tests[i]) run_test(tests[i]);
 
-    $display("SUMMARY test=%s wper=%0.1f rper=%0.1f rphase=%0.1f seed=%0d writes=%0d reads=%0d errors=%0d",
-             test, wper, rper, rphase, seed, total_writes, total_reads, errors);
-    if (errors == 0) $display("RESULT: PASS");
-    else             $display("RESULT: FAIL");
+    for (int c = all_modes ? 0 : 5; c < (all_modes ? 5 : 6); c++) begin
+      set_clocks(clocks[c][0], clocks[c][1], clocks[c][2]);
+      mode = -1;
+      for (int m = 0; m < 5; m++)
+        if (clocks[m][0] == wper && clocks[m][1] == rper && clocks[m][2] == rphase) mode = m;
+      cov.set_mode(mode);
+      $display("--- wclk=%0.1fns rclk=%0.1fns offset=%0.1fns", wper, rper, rphase);
+      // One call to run_test keeps Verilator's compile time down
+      foreach (tests[i]) run_test(tests[i]);
+    end
+
+    checks.report();
+    cov.report();
+    $display("SUMMARY test=%s modes=%0d seed=%0d writes=%0d reads=%0d errors=%0d assert_errors=%0d",
+             test, all_modes ? 5 : 1, seed, total_writes, total_reads, errors, checks.errors);
+    if (errors == 0 && checks.errors == 0) $display("RESULT: PASS");
+    else                                   $display("RESULT: FAIL");
     $finish;
   end
 
