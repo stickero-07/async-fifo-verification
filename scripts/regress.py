@@ -77,7 +77,7 @@ def run_one(run, args, build):
     return row + [f"{seconds:.2f}"]
 
 
-def write_summary(rows, args):
+def write_summary(rows, args, name):
     failed = sum(r[3] != "PASS" for r in rows)
     lines = ["# Regression summary", "",
              f"- Date: {datetime.now():%Y-%m-%d %H:%M}",
@@ -87,7 +87,7 @@ def write_summary(rows, args):
              "| assertion errors | runtime (s) |",
              "|---|---|---:|---|---:|---:|---:|---:|---:|"]
     lines += ["| " + " | ".join(map(str, r)) + " |" for r in rows]
-    (ROOT / "results" / "regression_summary.md").write_text("\n".join(lines) + "\n")
+    (ROOT / "results" / name).write_text("\n".join(lines) + "\n")
     return failed
 
 
@@ -98,11 +98,19 @@ def main():
     p.add_argument("--seeds", type=int, default=10)
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--timeout", type=float, default=60, help="seconds per run")
+    p.add_argument("--data-width", type=int, default=8)
+    p.add_argument("--addr-width", type=int, default=4, help="depth is 2 to this power")
     p.add_argument("--compile", default=COMPILE, help="compile command, run from the repo root; {build} is a temporary folder")
     p.add_argument("--sim", default=SIM, help="simulator command, plusargs are added to it")
     args = p.parse_args()
     if args.seeds < 1 or args.jobs < 1:
         p.error("--seeds and --jobs must be at least 1")
+
+    # Other sizes get their own summary file, so the main one is not overwritten
+    name = "regression_summary.md"
+    if (args.data_width, args.addr_width) != (8, 4):
+        args.compile += f" -GDW={args.data_width} -GAW={args.addr_width}"
+        name = f"regression_summary_dw{args.data_width}_aw{args.addr_width}.md"
 
     LOGS.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -121,8 +129,8 @@ def main():
             for row in pool.map(lambda r: run_one(r, args, build), build_runs(args)):
                 rows.append(row)
                 print(f"{row[3]:8}{row[0]} {row[1]} seed={row[2]}", flush=True)
-    failed = write_summary(rows, args)
-    print(f"{len(rows) - failed}/{len(rows)} passed, see results/regression_summary.md")
+    failed = write_summary(rows, args, name)
+    print(f"{len(rows) - failed}/{len(rows)} passed, see results/{name}")
     return 1 if failed else 0
 
 

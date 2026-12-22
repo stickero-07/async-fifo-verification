@@ -1,11 +1,12 @@
 `include "fifo_assertions.sv"
 `include "fifo_coverage.sv"
 
-module tb_top;
+module tb_top #(
+  parameter int DW = 8,
+  parameter int AW = 4
+);
   timeunit 1ns; timeprecision 1ps;
 
-  localparam int DW    = 8;
-  localparam int AW    = 4;
   localparam int DEPTH = 2**AW;
 
   logic          wclk = 0, rclk = 0, rst_n = 1;
@@ -255,17 +256,18 @@ module tb_top;
   endtask
 
   task automatic drain_and_underflow();
-    for (int i = 0; i < 10; i++) write_word(8'h80 + i, i < 9);
-    repeat (10) read_word(1);
+    static int n = DEPTH < 10 ? DEPTH : 10;
+    for (int i = 0; i < n; i++) write_word(8'h80 + i, i < n - 1);
+    repeat (n) read_word(1);
     for (int i = 0; i < 4; i++) read_once(i < 3);
-    check_counts(10, 10);
+    check_counts(n, n);
     write_word(8'h77);
     read_word();
-    check_counts(11, 11);
+    check_counts(n + 1, n + 1);
   endtask
 
   task automatic pointer_wrap();
-    // The 5-bit pointers wrap every 2*DEPTH transfers, so this wraps both twice
+    // The pointers wrap every 2*DEPTH transfers, so this wraps both twice
     fork
       for (int i = 0; i < 4*DEPTH; i++) write_word(DW'(i), i < 4*DEPTH - 1);
       for (int j = 0; j < 4*DEPTH; j++) read_word(j < 4*DEPTH - 1);

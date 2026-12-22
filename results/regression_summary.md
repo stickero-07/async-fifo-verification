@@ -1,6 +1,6 @@
 # Regression summary
 
-- Date: 2026-12-22 19:09
+- Date: 2026-12-22 19:30
 - Compile: `verilator --binary --timing --assert -Wno-fatal -Wno-lint --top-module tb_top -MAKEFLAGS OPT_FAST=-O0 -Mdir {build} +incdir+tb rtl/async_fifo.sv tb/tb_top.sv`
 - Runs: 85, passed: 85, failed: 0
 
@@ -17,14 +17,14 @@
 | basic_order | c3_write_much_faster | 1 | PASS | 5 | 5 | 0 | 0 | 0.01 |
 | basic_order | c4_read_much_faster | 1 | PASS | 5 | 5 | 0 | 0 | 0.01 |
 | fill_and_overflow | c0_equal_offset | 1 | PASS | 17 | 17 | 0 | 0 | 0.01 |
-| fill_and_overflow | c1_write_fast | 1 | PASS | 17 | 17 | 0 | 0 | 0.00 |
-| fill_and_overflow | c2_read_fast | 1 | PASS | 17 | 17 | 0 | 0 | 0.00 |
-| fill_and_overflow | c3_write_much_faster | 1 | PASS | 17 | 17 | 0 | 0 | 0.00 |
-| fill_and_overflow | c4_read_much_faster | 1 | PASS | 17 | 17 | 0 | 0 | 0.00 |
-| drain_and_underflow | c0_equal_offset | 1 | PASS | 11 | 11 | 0 | 0 | 0.00 |
+| fill_and_overflow | c1_write_fast | 1 | PASS | 17 | 17 | 0 | 0 | 0.01 |
+| fill_and_overflow | c2_read_fast | 1 | PASS | 17 | 17 | 0 | 0 | 0.01 |
+| fill_and_overflow | c3_write_much_faster | 1 | PASS | 17 | 17 | 0 | 0 | 0.01 |
+| fill_and_overflow | c4_read_much_faster | 1 | PASS | 17 | 17 | 0 | 0 | 0.01 |
+| drain_and_underflow | c0_equal_offset | 1 | PASS | 11 | 11 | 0 | 0 | 0.01 |
 | drain_and_underflow | c1_write_fast | 1 | PASS | 11 | 11 | 0 | 0 | 0.01 |
-| drain_and_underflow | c2_read_fast | 1 | PASS | 11 | 11 | 0 | 0 | 0.00 |
-| drain_and_underflow | c3_write_much_faster | 1 | PASS | 11 | 11 | 0 | 0 | 0.00 |
+| drain_and_underflow | c2_read_fast | 1 | PASS | 11 | 11 | 0 | 0 | 0.01 |
+| drain_and_underflow | c3_write_much_faster | 1 | PASS | 11 | 11 | 0 | 0 | 0.01 |
 | drain_and_underflow | c4_read_much_faster | 1 | PASS | 11 | 11 | 0 | 0 | 0.01 |
 | full_empty_boundary | c0_equal_offset | 1 | PASS | 107 | 107 | 0 | 0 | 0.01 |
 | full_empty_boundary | c1_write_fast | 1 | PASS | 97 | 97 | 0 | 0 | 0.01 |
@@ -72,11 +72,11 @@
 | random_stress | c2_read_fast | 9 | PASS | 526 | 526 | 0 | 0 | 0.02 |
 | random_stress | c2_read_fast | 10 | PASS | 525 | 525 | 0 | 0 | 0.02 |
 | random_stress | c3_write_much_faster | 1 | PASS | 504 | 504 | 0 | 0 | 0.02 |
-| random_stress | c3_write_much_faster | 2 | PASS | 478 | 478 | 0 | 0 | 0.02 |
-| random_stress | c3_write_much_faster | 3 | PASS | 499 | 499 | 0 | 0 | 0.02 |
+| random_stress | c3_write_much_faster | 2 | PASS | 478 | 478 | 0 | 0 | 0.03 |
+| random_stress | c3_write_much_faster | 3 | PASS | 499 | 499 | 0 | 0 | 0.03 |
 | random_stress | c3_write_much_faster | 4 | PASS | 494 | 494 | 0 | 0 | 0.02 |
 | random_stress | c3_write_much_faster | 5 | PASS | 473 | 473 | 0 | 0 | 0.02 |
-| random_stress | c3_write_much_faster | 6 | PASS | 473 | 473 | 0 | 0 | 0.02 |
+| random_stress | c3_write_much_faster | 6 | PASS | 473 | 473 | 0 | 0 | 0.03 |
 | random_stress | c3_write_much_faster | 7 | PASS | 497 | 497 | 0 | 0 | 0.02 |
 | random_stress | c3_write_much_faster | 8 | PASS | 491 | 491 | 0 | 0 | 0.02 |
 | random_stress | c3_write_much_faster | 9 | PASS | 494 | 494 | 0 | 0 | 0.02 |
@@ -89,5 +89,5 @@
 | random_stress | c4_read_much_faster | 6 | PASS | 480 | 480 | 0 | 0 | 0.02 |
 | random_stress | c4_read_much_faster | 7 | PASS | 498 | 498 | 0 | 0 | 0.02 |
 | random_stress | c4_read_much_faster | 8 | PASS | 466 | 466 | 0 | 0 | 0.02 |
-| random_stress | c4_read_much_faster | 9 | PASS | 473 | 473 | 0 | 0 | 0.03 |
+| random_stress | c4_read_much_faster | 9 | PASS | 473 | 473 | 0 | 0 | 0.02 |
 | random_stress | c4_read_much_faster | 10 | PASS | 481 | 481 | 0 | 0 | 0.02 |
