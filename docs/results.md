@@ -14,6 +14,18 @@
 
 Each mode has 15 fewer reads than writes: `reset_mid_traffic` throws away 5 stored words in each of 3 resets.
 
+### Second size
+
+The same 85 runs with `DATA_WIDTH = 16` and `ADDR_WIDTH = 3` (8 words), Verilator, 2026-12-22: 85 of 85 passed with 0 scoreboard errors and 0 assertion errors. The per-run table is in [regression_summary_dw16_aw3.md](../results/regression_summary_dw16_aw3.md).
+
+| Clock mode | Runs | Writes | Reads |
+|---|---:|---:|---:|
+| `c0_equal_offset` | 17 | 5827 | 5812 |
+| `c1_write_fast` | 17 | 5341 | 5326 |
+| `c2_read_fast` | 17 | 5242 | 5227 |
+| `c3_write_much_faster` | 17 | 4849 | 4834 |
+| `c4_read_much_faster` | 17 | 4806 | 4791 |
+
 ## Assertions and coverage
 
 One run on Synopsys VCS X-2025.06-SP1 (EDA Playground), 2026-12-22, with `+ALL_MODES` and seed 1. All eight tests ran in all five clock modes: 3816 writes, 3741 reads, 0 scoreboard errors, 0 assertion errors, PASS.

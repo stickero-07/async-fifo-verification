@@ -62,7 +62,7 @@ sudo apt install verilator g++ make python3
 python3 scripts/regress.py
 ```
 
-This runs seven tests in five clock modes, and `random_stress` in the same modes with 10 seeds each: 85 runs. `--suite`, `--tests`, `--seeds`, `--jobs` and `--timeout` change what is run; `--help` lists them. The script exits with an error code if any run fails or times out.
+This runs seven tests in five clock modes, and `random_stress` in the same modes with 10 seeds each: 85 runs. `--suite`, `--tests`, `--seeds`, `--jobs` and `--timeout` change what is run; `--help` lists them. `--data-width 16 --addr-width 3` tests a 16-bit, 8-word FIFO and writes its own summary file. The script exits with an error code if any run fails or times out.
 
 ### Injected bugs
 
