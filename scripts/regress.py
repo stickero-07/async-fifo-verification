@@ -47,7 +47,7 @@ def command(template, build):
     return [part.replace("{build}", build) for part in shlex.split(template)]
 
 
-def run_one(run, args, build):
+def simulate(run, args, build):
     test, mode, seed = run
     wper, rper, rphase = MODES[mode]
     cmd = command(args.sim, build) + [f"+TEST={test}", f"+SEED={seed}", f"+WPER_NS={wper}",
@@ -62,7 +62,12 @@ def run_one(run, args, build):
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode(errors="replace") if not isinstance(e.stdout, str) else e.stdout
         result = "TIMEOUT"
-    seconds = time.monotonic() - start
+    return log, result, time.monotonic() - start
+
+
+def run_one(run, args, build):
+    test, mode, seed = run
+    log, result, seconds = simulate(run, args, build)
     (LOGS / f"{test}__{mode}__s{seed}.log").write_text(log)
 
     summary = re.search(r"^SUMMARY .*$", log, re.M)
