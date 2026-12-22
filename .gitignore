@@ -12,3 +12,4 @@ work/
 results/logs/
 # python
 __pycache__/
+CLAUDE.md
