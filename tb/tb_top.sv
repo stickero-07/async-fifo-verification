@@ -31,7 +31,9 @@ module tb_top;
   logic [DW-1:0] expected[$];      // words the FIFO should be holding, oldest first
   semaphore      lock = new(1);    // both monitors touch the queue, one at a time
   int n_writes = 0, n_reads = 0;   // accepted transfers in the current test
+  int total_writes = 0, total_reads = 0;
   int errors   = 0;
+  int seed     = 1;
 
   task automatic fail(string what);
     $display("ERROR: %s (t=%0t)", what, $time);
@@ -114,6 +116,29 @@ module tb_top;
     end
   endtask
 
+  // Random requests every cycle until stop is set. The percentages can change on the fly.
+  int write_pct = 0, read_pct = 0;
+  bit stop = 0;
+
+  task automatic random_writer();
+    while (!stop) begin
+      @(negedge wclk);
+      winc  = $urandom_range(99) < write_pct;
+      wdata = DW'($urandom);
+    end
+    @(negedge wclk);
+    winc = 0;
+  endtask
+
+  task automatic random_reader();
+    while (!stop) begin
+      @(negedge rclk);
+      rinc = $urandom_range(99) < read_pct;
+    end
+    @(negedge rclk);
+    rinc = 0;
+  endtask
+
   // ---------------- helpers ----------------
   task automatic wait_both(int cycles);
     repeat (cycles) @(posedge wclk);
@@ -131,17 +156,22 @@ module tb_top;
                      n_writes, n_reads, writes, reads));
   endtask
 
+  task automatic clear_counts();
+    total_writes += n_writes;
+    total_reads  += n_reads;
+    n_writes = 0;
+    n_reads  = 0;
+  endtask
+
   // The 0.3 ns offsets keep reset changes away from clock edges
-  task automatic do_reset();
-    wait_both(3);
+  task automatic pulse_reset();
     #0.3 rst_n = 0;
     #0.1 check_flags(0, 1, "reset asserted, no clock edge yet");
     wait_both(3);
     #0.3 rst_n = 1;
     wait_both(4);
     check_flags(0, 1, "after reset");
-    n_writes = 0;
-    n_reads  = 0;
+    clear_counts();
   endtask
 
   // wfull may drop late after reads, so allow it some cycles
@@ -150,6 +180,11 @@ module tb_top;
     repeat (20) if (rempty !== 1) @(negedge rclk);
     check_flags(0, 1, "end of test");
     if (expected.size() != 0) fail($sformatf("%0d words never came out", expected.size()));
+  endtask
+
+  task automatic drain();
+    while (expected.size() > 0) read_word();
+    check_drained();
   endtask
 
   // ---------------- tests ----------------
@@ -195,44 +230,119 @@ module tb_top;
     check_counts(11, 11);
   endtask
 
+  task automatic pointer_wrap();
+    // The 5-bit pointers wrap every 2*DEPTH transfers, so this wraps both twice
+    fork
+      for (int i = 0; i < 4*DEPTH; i++) write_word(DW'(i), i < 4*DEPTH - 1);
+      for (int j = 0; j < 4*DEPTH; j++) read_word(j < 4*DEPTH - 1);
+    join
+    check_counts(4*DEPTH, 4*DEPTH);
+  endtask
+
+  task automatic full_empty_boundary();
+    static int levels[4] = '{DEPTH, 0, DEPTH - 1, 1};
+    foreach (levels[i]) begin
+      for (int k = 0; k < levels[i]; k++) write_word(DW'($urandom));
+      // Both sides request on every cycle, starting from this level
+      fork
+        for (int w = 0; w < 20; w++) write_once(DW'($urandom), w < 19);
+        for (int r = 0; r < 20; r++) read_once(r < 19);
+      join
+      drain();
+    end
+  endtask
+
+  task automatic random_stress();
+    stop = 0;
+    fork
+      random_writer();
+      random_reader();
+      begin
+        write_pct = 90;  read_pct = 20;  wait_both(150);   // tends to fill
+        write_pct = 20;  read_pct = 90;  wait_both(150);   // tends to drain
+        write_pct = 50;  read_pct = 50;  wait_both(150);
+        write_pct = 100; read_pct = 100; wait_both(150);
+        stop = 1;
+      end
+    join
+    drain();
+    if (n_writes < DEPTH) fail("too little traffic to mean anything");
+  endtask
+
+  task automatic reset_mid_traffic();
+    repeat (3) begin
+      stop      = 0;
+      write_pct = 80;
+      read_pct  = 10;
+      fork
+        random_writer();
+        random_reader();
+        begin
+          while (expected.size() < 5) @(negedge wclk);
+          stop = 1;
+          pulse_reset();
+        end
+      join
+      // Nothing from before the reset may come out
+      for (int i = 0; i < 4; i++) read_once(i < 3);
+      check_counts(0, 0);
+      for (int i = 0; i < 3; i++) write_word(DW'($urandom));
+      repeat (3) read_word();
+      check_counts(3, 3);
+    end
+  endtask
+
   // ---------------- run ----------------
   task automatic run_test(string name);
     automatic int errors_before = errors;
-    do_reset();
+    automatic int writes_before, reads_before;
+    wait_both(3);
+    pulse_reset();
+    writes_before = total_writes;
+    reads_before  = total_reads;
     case (name)
       "reset_smoke":         reset_smoke();
       "basic_order":         basic_order();
       "fill_and_overflow":   fill_and_overflow();
       "drain_and_underflow": drain_and_underflow();
+      "full_empty_boundary": full_empty_boundary();
+      "pointer_wrap":        pointer_wrap();
+      "random_stress":       random_stress();
+      "reset_mid_traffic":   reset_mid_traffic();
       default:               fail({"unknown test ", name});
     endcase
     check_drained();
-    $display("%s: writes=%0d reads=%0d errors=%0d", name, n_writes, n_reads, errors - errors_before);
+    clear_counts();
+    $display("%s: writes=%0d reads=%0d errors=%0d", name, total_writes - writes_before,
+             total_reads - reads_before, errors - errors_before);
   endtask
 
   initial begin
     automatic string test = "all";
+    automatic string tests[$] = '{"reset_smoke", "basic_order", "fill_and_overflow",
+                                  "drain_and_underflow", "full_empty_boundary", "pointer_wrap",
+                                  "random_stress", "reset_mid_traffic"};
     if ($test$plusargs("WAVES")) begin
       $dumpfile("dump.vcd");
       $dumpvars(0, tb_top);
     end
     void'($value$plusargs("TEST=%s", test));
+    void'($value$plusargs("SEED=%d", seed));
+    void'($urandom(seed));
 
-    if (test == "all") begin
-      run_test("reset_smoke");
-      run_test("basic_order");
-      run_test("fill_and_overflow");
-      run_test("drain_and_underflow");
-    end else run_test(test);
+    // One call to run_test keeps Verilator's compile time down
+    if (test != "all") tests = '{test};
+    foreach (tests[i]) run_test(tests[i]);
 
-    $display("wclk=%0.1fns rclk=%0.1fns phase=%0.1fns errors=%0d", wper, rper, rphase, errors);
+    $display("SUMMARY test=%s wper=%0.1f rper=%0.1f rphase=%0.1f seed=%0d writes=%0d reads=%0d errors=%0d",
+             test, wper, rper, rphase, seed, total_writes, total_reads, errors);
     if (errors == 0) $display("RESULT: PASS");
     else             $display("RESULT: FAIL");
     $finish;
   end
 
   initial begin : watchdog
-    #100_000;
+    #1_000_000;
     $display("RESULT: FAIL (timeout)");
     $fatal(1, "watchdog expired, %0d words in queue, wfull=%b rempty=%b",
            expected.size(), wfull, rempty);
