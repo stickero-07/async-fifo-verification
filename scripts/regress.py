@@ -26,7 +26,7 @@ DIRECTED = ["reset_smoke", "basic_order", "fill_and_overflow", "drain_and_underf
 
 # {build} becomes a temporary folder, because make cannot build under a path with spaces
 COMPILE = ("verilator --binary --timing --assert -Wno-fatal -Wno-lint --top-module tb_top "
-           "-MAKEFLAGS OPT_FAST=-O0 -Mdir {build} rtl/async_fifo.sv tb/tb_top.sv")
+           "-MAKEFLAGS OPT_FAST=-O0 -Mdir {build} +incdir+tb rtl/async_fifo.sv tb/tb_top.sv")
 SIM = "{build}/Vtb_top"
 
 
