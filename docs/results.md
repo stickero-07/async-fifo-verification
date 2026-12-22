@@ -56,6 +56,10 @@ A write is often blocked with fewer than 16 words stored, and a read with more t
 
 The `cover property` statements in `fifo_assertions.sv` all matched. `wfull` rose 698 times and `rempty` 804 times, more often than the FIFO was really full or empty, for the same reason as above.
 
+## Injected bugs
+
+`scripts/mutants.py`, Verilator, 2026-12-22: 8 of 10 injected bugs were detected. The good design passed all 40 runs in the same session. The two that were missed are a binary pointer crossing and a missing synchronizer flip-flop. See the [bug log](bug_log.md) for each bug and why those two cannot be seen in RTL simulation.
+
 ## Checking the checkers
 
 | Deliberate change | Simulator | Result |

@@ -2,7 +2,7 @@
 
 A dual-clock asynchronous FIFO in SystemVerilog and a testbench for it, written without UVM. The FIFO follows the design in Clifford Cummings' SNUG 2002 paper: Gray-coded pointers, two-flop synchronizers, and registered full and empty flags. The default size is 16 words of 8 bits.
 
-This is a work in progress. The design, a self-checking testbench with eight tests, assertions, functional coverage and a regression script exist; bug injection is next.
+This is a work in progress. The design, a self-checking testbench with eight tests, assertions, functional coverage, a regression script and a set of injected bugs exist; a final review is next.
 
 ## Design
 
@@ -26,11 +26,14 @@ The ports, flag behavior and reset rules are in [docs/spec.md](docs/spec.md).
 - `tb/fifo_assertions.sv`: rules checked on every clock edge
 - `tb/fifo_coverage.sv`: records which situations the tests reached
 - `scripts/regress.py`: compiles once and runs every test
+- `scripts/mutants.py`: runs every test on each broken FIFO
+- `mutants/`: ten copies of the FIFO, each with one bug
+- `results/mutation_summary.md`: output of the last `mutants.py` run
 - `results/regression_summary.md`: output of the last full regression
 - `docs/spec.md`: design spec
 - `docs/verification_plan.md`: what is checked, and by which test
 - `docs/results.md`: measured results
-- `docs/bug_log.md`: problems found along the way
+- `docs/bug_log.md`: debugging stories and the injected bugs
 
 ## How to run
 
@@ -60,6 +63,14 @@ python3 scripts/regress.py
 ```
 
 This runs seven tests in five clock modes, and `random_stress` in the same modes with 10 seeds each: 85 runs. `--suite`, `--tests`, `--seeds`, `--jobs` and `--timeout` change what is run; `--help` lists them. The script exits with an error code if any run fails or times out.
+
+### Injected bugs
+
+```
+python3 scripts/mutants.py
+```
+
+This runs all eight tests in five clock modes on the good design and on each broken copy.
 
 ## Testbench
 
@@ -98,6 +109,15 @@ Each mode has 15 fewer reads than writes. Those are the words `reset_mid_traffic
 
 One run on Synopsys VCS X-2025.06-SP1 with `+ALL_MODES`, seed 1: 3816 writes, 3741 reads, 0 scoreboard errors, 0 assertion errors, PASS. Every bin in the coverage model was hit, after six exclusions that are explained in the [verification plan](docs/verification_plan.md). The numbers are in [docs/results.md](docs/results.md).
 
+### Injected bugs
+
+8 of 10 injected bugs were detected, on Verilator with seed 1. The two that were missed:
+
+- binary pointers crossing between the clocks instead of Gray pointers
+- one synchronizer flip-flop instead of two
+
+Both are real hardware bugs that RTL simulation cannot show, because it has no metastability and all the bits of a signal change at the same instant. The [bug log](docs/bug_log.md) covers all ten.
+
 ### Checking the checkers
 
 - I flipped one bit of every expected word. All 50 reads in the first four tests were reported as mismatches.
@@ -111,7 +131,7 @@ Both changes were then removed.
 - [x] Self-checking testbench with a scoreboard and directed tests
 - [x] Random tests, five clock ratios, regression script
 - [x] Assertions and functional coverage
-- [ ] Bug injection
+- [x] Bug injection
 
 ## Limitations
 
