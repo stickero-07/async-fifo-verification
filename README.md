@@ -112,6 +112,12 @@ The same 85 runs also passed with a 16-bit, 8-word FIFO: 26065 writes, 25990 rea
 
 One run on Synopsys VCS X-2025.06-SP1 with `+ALL_MODES`, seed 1: 3816 writes, 3741 reads, 0 scoreboard errors, 0 assertion errors, PASS. Every bin in the coverage model was hit, after six exclusions that are explained in the [verification plan](docs/verification_plan.md). The numbers are in [docs/results.md](docs/results.md).
 
+### Waveform
+
+![rempty falling two synchronizer stages after the first write](docs/waveform.png)
+
+`basic_order` on VCS, 10 ns write clock and 14 ns read clock. The first write moves `wptr_gray` to 01 at 240 ns. The read side sees it in `rq2_wptr` at 256 ns, after two flip-flops, and `rempty` falls at 270 ns. The red part and the XX values are the time before the first reset.
+
 ### Injected bugs
 
 8 of 10 injected bugs were detected, on Verilator with seed 1. The two that were missed:
