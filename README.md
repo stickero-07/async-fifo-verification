@@ -6,16 +6,7 @@ The testbench has a scoreboard, eight tests, 12 assertions, functional coverage 
 
 ## Design
 
-```
-   wclk domain                                    rclk domain
-
- winc,wdata --> [write pointer] --> memory --> rdata
-                      |            16 x 8         [read pointer] <-- rinc
-                      |                                  |
-                      +-- wptr_gray --> [FF][FF] --> rq2_wptr --> rempty
-                                                         |
-   wfull <-- wq2_rptr <-- [FF][FF] <-- rptr_gray --------+
-```
+![FIFO architecture](docs/architecture.png)
 
 The ports, flag behavior and reset rules are in [docs/spec.md](docs/spec.md).
 
